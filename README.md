@@ -191,6 +191,7 @@ operator's values before it can run.
 | "Build Environment variables not set" | `Secret`, `Issuer` or `Environment` is empty in `BuildEnvironmentVariables.plist` |
 | "Operator token invalid" | The API rejected the operator token (HTTP 401 or 403). Check `Secret`, `Issuer` and `Environment` |
 | "Session could not be created" | The API rejected the request for another reason. The Xcode console shows the HTTP status and the API's response. With **Existing patron**, check that the test patron exists for your operator |
+| "No enrolled patron was found for that test SSN" | The account lookup found no patron for that SSN for your operator in this environment. Check the SSN, and that it was issued for this environment |
 | The app closes when you tap the launch button | `Secret` is not a valid Base64 string |
 | After approving in the bank's app, the patron stays in the bank's app | The Universal Link is not working: check the three values in `Config/App.xcconfig` match your association file, and that it is served at `/.well-known/apple-app-site-association` |
 
@@ -198,14 +199,18 @@ operator's values before it can run.
 
 The switch above the launch button picks the patron for the next session:
 
-- **Existing patron** (the default): one fixed patron who is already enrolled. See below.
+- **Existing patron** (the default): a patron who is already enrolled. Leave **Test SSN** empty to use the built-in test patron (below), or
+  enter a test SSN that Pavilion gave you for a patron pre-loaded in the test environment. The sample finds that patron with an
+  [account lookup](https://developer.vippreferred.com/Resources/API%20Library/account-lookup) (`IdType` `SS`) and creates the session with the
+  VIP card number and date of birth it returns. The field is masked, and the SSN is never logged or saved. In your own app, run the lookup on
+  your backend, never in the app.
 - **New patron**: a patron VIP Preferred hasn't seen, who enrolls in the session. The sample makes a different one every time, with a new
   `patronID` and a made-up test ID number (`5555` followed by five random digits), and creates the session with
   [`patronsession/new`](https://developer.vippreferred.com/Resources/API%20Library/patron-session-new). Use it to go through enrollment and link a
   bank account from scratch. The values are in `newPatronTransactionData` in `OperatorServer.swift`. They are test values for a test environment:
   your app sends the patron's own details from your backend.
 
-The existing patron's values are in `patronTransactionData` in `OperatorServer.swift`:
+The built-in test patron's values are in `ExistingPatron.builtIn` in `OperatorServer.swift`:
 
 | Field | Value |
 |---|---|
@@ -215,7 +220,7 @@ The existing patron's values are in `patronTransactionData` in `OperatorServer.s
 
 The session is created with [`patronsession/existing`](https://developer.vippreferred.com/Resources/API%20Library/patron-session-existing), so the patron must
 already exist for your operator in the environment you chose. If this patron does not exist for your operator, replace the three values with a
-patron of your own, or use **New patron**.
+patron of your own, enter a test SSN from Pavilion, or use **New patron**.
 
 The same function sets the rest of the request: a 10.00 deposit, a new `transactionID` for every session, `productType` `0` and the `returnURL`
 `closevip://done`.

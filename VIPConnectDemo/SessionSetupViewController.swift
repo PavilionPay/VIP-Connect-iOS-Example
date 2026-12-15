@@ -16,6 +16,10 @@ class SessionSetupViewController: UIViewController {
     /// Chooses the patron for the next session: one already enrolled, or a new one who enrolls in the session.
     private let patronTypeControl = UISegmentedControl(items: ["Existing patron", "New patron"])
 
+    /// For an existing patron: a test SSN Pavilion gave you. Empty uses the built-in test patron.
+    /// Masked, never logged and never saved.
+    private let testSSNField = UITextField()
+
     private var selectedPatronType: PatronType {
         patronTypeControl.selectedSegmentIndex == 1 ? .new : .existing
     }
@@ -25,12 +29,33 @@ class SessionSetupViewController: UIViewController {
         navigationController?.isNavigationBarHidden = true
 
         patronTypeControl.selectedSegmentIndex = 0
-        patronTypeControl.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(patronTypeControl)
+        patronTypeControl.addTarget(self, action: #selector(patronTypeChanged), for: .valueChanged)
+
+        testSSNField.placeholder = "Test SSN (optional)"
+        testSSNField.isSecureTextEntry = true
+        testSSNField.keyboardType = .numberPad
+        testSSNField.borderStyle = .roundedRect
+        testSSNField.textAlignment = .center
+
+        for v in [patronTypeControl, testSSNField] as [UIView] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(v)
+        }
         NSLayoutConstraint.activate([
             patronTypeControl.centerXAnchor.constraint(equalTo: launchButton.centerXAnchor),
-            patronTypeControl.bottomAnchor.constraint(equalTo: launchButton.topAnchor, constant: -32),
+            patronTypeControl.bottomAnchor.constraint(equalTo: testSSNField.topAnchor, constant: -16),
+            testSSNField.centerXAnchor.constraint(equalTo: launchButton.centerXAnchor),
+            testSSNField.widthAnchor.constraint(equalTo: patronTypeControl.widthAnchor),
+            testSSNField.bottomAnchor.constraint(equalTo: launchButton.topAnchor, constant: -32),
         ])
+        view.addGestureRecognizer(UITapGestureRecognizer(target: view, action: #selector(UIView.endEditing(_:))))
+    }
+
+    @objc private func patronTypeChanged() {
+        // The test SSN only applies to an existing patron; a new patron gets a generated test ID number.
+        testSSNField.isHidden = selectedPatronType == .new
+        if testSSNField.isHidden { testSSNField.text = "" }
+        view.endEditing(true)
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -49,7 +74,9 @@ class SessionSetupViewController: UIViewController {
                 let transactionType = "deposit" //can be "deposit" or "withdraw"
                 
                 showIndicator()
-                let sessionId = try await OperatorServer.getPatronSession(patronType: selectedPatronType, transactionType: transactionType)
+                view.endEditing(true)
+                let sessionId = try await OperatorServer.getPatronSession(patronType: selectedPatronType, transactionType: transactionType,
+                                                                          testSSN: testSSNField.text ?? "")
                 hideIndicator()
                 
                 let url = OperatorServer.createPatronSessionUrl(transactionType: transactionType, sessionId: sessionId)
@@ -94,12 +121,14 @@ class SessionSetupViewController: UIViewController {
     private func showIndicator() {
         launchButton.isUserInteractionEnabled = false
         patronTypeControl.isEnabled = false
+        testSSNField.isEnabled = false
         activityIndicator.startAnimating()
     }
     
     private func hideIndicator() {
         launchButton.isUserInteractionEnabled = true
         patronTypeControl.isEnabled = true
+        testSSNField.isEnabled = true
         activityIndicator.stopAnimating()
     }
 }
