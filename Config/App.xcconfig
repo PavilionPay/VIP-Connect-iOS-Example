@@ -1,0 +1,20 @@
+// App.xcconfig
+//
+// The three values your app must change before it can return patrons from their bank's app.
+// See "Returning from the patron's bank app" in README.md. They must match each other:
+//
+//   - PRODUCT_BUNDLE_IDENTIFIER and DEVELOPMENT_TEAM make your app ID: <TEAM>.<BUNDLE ID>
+//   - VIP_BANK_RETURN_HOST is the domain that serves your apple-app-site-association file listing that app ID
+//   - VIP_BANK_RETURN_PATH is the path on that domain that the file gives to your app
+//
+// The bank-return link is https://$(VIP_BANK_RETURN_HOST)$(VIP_BANK_RETURN_PATH). It is split in two because
+// an xcconfig file treats "//" as the start of a comment.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.example.VIPConnectDemo
+DEVELOPMENT_TEAM =
+VIP_BANK_RETURN_HOST = www.example.com
+VIP_BANK_RETURN_PATH = /vip-connect/bank-return
+
+// Optional, not committed: put your own values in Config/Local.xcconfig (copy Local.xcconfig.example)
+// so you never have to edit this file.
+#include? "Local.xcconfig"

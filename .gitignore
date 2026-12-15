@@ -4,3 +4,6 @@
 .build/
 xcuserdata/
 
+
+# Your own bundle id, team and domain (see Config/Local.xcconfig.example)
+Config/Local.xcconfig

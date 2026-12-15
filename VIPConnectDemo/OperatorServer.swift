@@ -72,8 +72,27 @@ class OperatorServer {
         return patron.sessionId
     }
     
+    /// The Universal Link that brings the patron back from their bank's app. Built from Config/App.xcconfig
+    /// (through Info.plist); see "Returning from the patron's bank app" in README.md.
+    static let bankReturnURL: String = {
+        let host = Bundle.main.object(forInfoDictionaryKey: "VIPBankReturnHost") as? String ?? ""
+        let path = Bundle.main.object(forInfoDictionaryKey: "VIPBankReturnPath") as? String ?? ""
+        return "https://\(host)\(path)"
+    }()
+
+    /// The VIP Connect url to open in the `ASWebAuthenticationSession`.
+    ///
+    /// The bank-return link goes in both `finicityRedirectUrl` and `plaidRedirectUrl`: VIP Connect uses the one
+    /// that matches your operator's provider.
     static func createPatronSessionUrl(transactionType: String, sessionId: String) -> URL {
-        return URL(string: "\(baseUrl)?mode=\(transactionType)#\(sessionId)")!
+        var components = URLComponents(string: baseUrl)!
+        components.queryItems = [
+            URLQueryItem(name: "mode", value: transactionType),
+            URLQueryItem(name: "finicityRedirectUrl", value: bankReturnURL),
+            URLQueryItem(name: "plaidRedirectUrl", value: bankReturnURL),
+        ]
+        components.fragment = sessionId
+        return components.url!
     }
     
 }

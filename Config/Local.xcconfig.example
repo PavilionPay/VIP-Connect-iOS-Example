@@ -1,0 +1,7 @@
+// Copy this file to Config/Local.xcconfig (ignored by git) and fill in your own values.
+// Anything set here overrides Config/App.xcconfig.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.yourcompany.yourapp
+DEVELOPMENT_TEAM = YOURTEAMID
+VIP_BANK_RETURN_HOST = www.yourdomain.com
+VIP_BANK_RETURN_PATH = /vip-connect/bank-return
