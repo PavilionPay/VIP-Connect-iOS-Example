@@ -49,8 +49,9 @@ class OperatorServer {
     /// - Returns: The session id for the patron session.
     static func getPatronSession(patronType: PatronType, transactionType: String) async throws -> String {
 
-        if BuildEnvironment.shared.Environment.isEmpty {
-            throw SessionCreationError.badToken("Build Environment variables not set; please update them with values for your operator provided by Pavilion.")
+        // Environment comes filled in as "cert"; Issuer and Secret are yours to fill in.
+        if BuildEnvironment.shared.Issuer.isEmpty || BuildEnvironment.shared.Secret.isEmpty || BuildEnvironment.shared.Environment.isEmpty {
+            throw SessionCreationError.badToken("Build Environment variables not set; please fill in Issuer and Secret with the values for your operator provided by Pavilion.")
         }
 
         let patronData = switch patronType {

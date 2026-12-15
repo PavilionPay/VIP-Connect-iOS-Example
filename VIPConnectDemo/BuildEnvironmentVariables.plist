@@ -7,6 +7,6 @@
 	<key>Issuer</key>
 	<string></string>
 	<key>Environment</key>
-	<string></string>
+	<string>cert</string>
 </dict>
 </plist>

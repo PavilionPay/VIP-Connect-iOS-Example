@@ -158,20 +158,20 @@ operator's values before it can run.
 - A Mac with Xcode, and an iPhone or an iOS simulator running iOS 16.4 or later.
 - An Apple developer account, if you run on an iPhone.
 - From [operator setup](https://developer.vippreferred.com/Onboarding/operator-setup): your operator's **JWT Secret** and **JWT Issuer**,
-  and the name of the test environment your operator is in (such as `cert`). Please contact your Pavilion Payments representative if you need help
+  for the `cert` test environment, where operators test. Please contact your Pavilion Payments representative if you need help
   obtaining these values.
 - A test patron that exists for your operator, or the **New patron** switch (see [The test patron](#the-test-patron)).
 
 ### Steps
 
 1. Clone this repository and open `VIPConnectDemo.xcodeproj` in Xcode.
-2. Open `VIPConnectDemo/BuildEnvironmentVariables.plist` and fill in the three fields:
+2. Open `VIPConnectDemo/BuildEnvironmentVariables.plist` and fill in `Secret` and `Issuer`. `Environment` is already set to `cert`:
 
    | Field | Value |
    |---|---|
    | `Secret` | Your operator's JWT Secret, exactly as provided (a Base64 string) |
    | `Issuer` | Your operator's JWT Issuer |
-   | `Environment` | The test environment name, such as `cert`. The app calls `https://<Environment>.api-gaming.paviliononline.io/sdk` |
+   | `Environment` | `cert` (already filled in). The app calls `https://<Environment>.api-gaming.paviliononline.io/sdk` |
 
    Do not commit this file with your values in it.
 3. To run on an iPhone, set your own bundle ID, team and bank-return link, as in [Configure your app](#configure-your-app). A simulator runs
@@ -188,7 +188,7 @@ operator's values before it can run.
 
 | What you see | Cause |
 |---|---|
-| "Build Environment variables not set" | `Environment` is empty in `BuildEnvironmentVariables.plist` |
+| "Build Environment variables not set" | `Secret`, `Issuer` or `Environment` is empty in `BuildEnvironmentVariables.plist` |
 | "Operator token invalid" | The API rejected the operator token (HTTP 401 or 403). Check `Secret`, `Issuer` and `Environment` |
 | "Session could not be created" | The API rejected the request for another reason. The Xcode console shows the HTTP status and the API's response. With **Existing patron**, check that the test patron exists for your operator |
 | The app closes when you tap the launch button | `Secret` is not a valid Base64 string |
