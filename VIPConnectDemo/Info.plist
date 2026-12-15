@@ -4,5 +4,10 @@
 <dict>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Filled from Config/App.xcconfig at build time; read by OperatorServer.swift -->
+	<key>VIPBankReturnHost</key>
+	<string>$(VIP_BANK_RETURN_HOST)</string>
+	<key>VIPBankReturnPath</key>
+	<string>$(VIP_BANK_RETURN_PATH)</string>
 </dict>
 </plist>

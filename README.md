@@ -47,10 +47,9 @@ The scheme of the `returnURL` must be the same in both of these places. If they 
 | The `returnURL` field of the create-session request | `returnURL: "closevip://done"` in `OperatorServer.swift` |
 | The scheme given to the session | `callbackURLScheme: "closevip"` in `SessionSetupViewController.swift` |
 
-A custom scheme used with `ASWebAuthenticationSession` needs no URL type in `Info.plist` and no entitlement, and the sample runs without
-Universal Links or an associated-domains file.
+A custom scheme used with `ASWebAuthenticationSession` needs no URL type in `Info.plist` and no entitlement.
 
-**A production app needs a Universal Link.** A patron can link an account at any bank, and some banks sign the patron in through the bank's
+**Your app also needs a Universal Link.** A patron can link an account at any bank, and some banks sign the patron in through the bank's
 own app. Your app has to be able to bring the patron back from that app, which takes a Universal Link: see
 [Returning from the patron's bank app](#returning-from-the-patrons-bank-app).
 
@@ -80,20 +79,46 @@ automatically.
 
 You cannot choose to support only the first case: any patron whose bank has its own app can be in the second.
 
-The sample does not include this, because the link has to be on a domain you control. To add it to your app:
+### Configure your app
 
-1. **Choose a Universal Link** on your own domain, for example `https://www.example.com/vip-connect/bank-return`. The page does not need to exist.
-2. **List your app in your domain's association file.** Serve `https://www.example.com/.well-known/apple-app-site-association` with your app ID
-   (Team ID and bundle ID) and the path. See Apple's [Supporting associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains).
-3. **Claim the domain in your app.** Add the Associated Domains capability with `applinks:www.example.com`.
-4. **Give the link to your Pavilion Payments representative.** Plaid only accepts links that have been registered with it, and Pavilion does
-   that registration. Finicity needs no registration.
-5. **Pass the link to VIP Connect in both parameters** when you build the url in `createPatronSessionUrl`:
+The sample includes the link, but it has to be on a domain you control, claimed by your app. Three values must match each other. They are
+all in `Config/App.xcconfig`, where the sample has placeholders:
 
-   ```swift
-   let bankReturn = "https://www.example.com/vip-connect/bank-return"
-   return URL(string: "\(baseUrl)?mode=\(transactionType)&plaidRedirectUrl=\(bankReturn)&finicityRedirectUrl=\(bankReturn)#\(sessionId)")!
+| Setting | Example | What it is |
+|---|---|---|
+| `PRODUCT_BUNDLE_IDENTIFIER` | `com.yourcompany.yourapp` | Your app's bundle ID |
+| `DEVELOPMENT_TEAM` | `ABCDE12345` | Your Apple Team ID. With the bundle ID it makes your app ID, `ABCDE12345.com.yourcompany.yourapp` |
+| `VIP_BANK_RETURN_HOST` and `VIP_BANK_RETURN_PATH` | `www.yourdomain.com` and `/vip-connect/bank-return` | Your bank-return link, `https://www.yourdomain.com/vip-connect/bank-return`. The page does not need to exist |
+
+Put your values in `Config/App.xcconfig`, or copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (ignored by git) and put them
+there. The project uses them for:
+
+- **The bundle ID and team** used to sign the app.
+- **The Associated Domains entitlement**, `applinks:<VIP_BANK_RETURN_HOST>`, in `VIPConnectDemo.entitlements`.
+- **`finicityRedirectUrl` and `plaidRedirectUrl`**, added to the VIP Connect url in `OperatorServer.swift` (`createPatronSessionUrl`).
+
+Then register the link:
+
+1. **List your app in your domain's association file.** Serve `https://<VIP_BANK_RETURN_HOST>/.well-known/apple-app-site-association` over
+   https, with no redirects, as JSON:
+
+   ```json
+   {
+     "applinks": {
+       "details": [
+         {
+           "appIDs": ["ABCDE12345.com.yourcompany.yourapp"],
+           "components": [{ "/": "/vip-connect/*" }]
+         }
+       ]
+     }
+   }
    ```
+
+   See Apple's [Supporting associated domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains).
+2. **Turn on Associated Domains** for your app ID in your Apple Developer account. With automatic signing, Xcode does this when it signs the app.
+3. **Give the link to your Pavilion Payments representative.** Plaid only accepts links that have been registered with it, and Pavilion does
+   that registration. Finicity needs no registration.
 
 Things to know:
 
@@ -149,8 +174,8 @@ operator's values before it can run.
    | `Environment` | The test environment name, such as `cert`. The app calls `https://<Environment>.api-gaming.paviliononline.io/sdk` |
 
    Do not commit this file with your values in it.
-3. To run on an iPhone, select the `VIPConnectDemo` target, open **Signing & Capabilities**, and choose your own **Team**. If Xcode reports that the
-   bundle identifier is not available, change it to one of your own. A simulator needs neither change.
+3. To run on an iPhone, set your own bundle ID, team and bank-return link, as in [Configure your app](#configure-your-app). A simulator runs
+   with the placeholders, but has no bank apps, so it cannot test a return from a bank's app.
 4. If you are not using the built-in test patron, replace its values in `OperatorServer.swift` (see [The test patron](#the-test-patron)).
 5. Choose the `iGamingDemo` scheme and your iPhone or simulator, then run the app.
 6. On the home screen, tap **Launch VIP Connect SDK**. VIP Connect opens in an `ASWebAuthenticationSession` running in private (incognito)
@@ -166,6 +191,7 @@ operator's values before it can run.
 | "Build Environment variables not set" | `Environment` is empty in `BuildEnvironmentVariables.plist` |
 | "Operator token invalid" | The API rejected the request. Check `Secret`, `Issuer` and `Environment`, and that the test patron exists for your operator |
 | The app closes when you tap the launch button | `Secret` is not a valid Base64 string |
+| After approving in the bank's app, the patron stays in the bank's app | The Universal Link is not working: check the three values in `Config/App.xcconfig` match your association file, and that it is served at `/.well-known/apple-app-site-association` |
 
 ### The test patron
 
@@ -200,6 +226,7 @@ Before you ship:
 - **Choose your own `returnURL` scheme**, unique to your app, and change it in every place listed under
   [Returning to the app from VIP Connect](#returning-to-the-app-from-vip-connect).
 - **Keep the browser session and private mode.** Do not replace it with a WebView.
+- **Use your own bundle ID, team and bank-return link**, with a different path for each build (see [Configure your app](#configure-your-app)).
 - **Point at your production environment** once your operator is set up there.
 
 What you can copy as-is: the `ASWebAuthenticationSession` block in `SessionSetupViewController.swift`.
