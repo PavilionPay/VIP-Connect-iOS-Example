@@ -40,23 +40,25 @@ class OperatorServer {
     
     static let baseUrl = "https://\(BuildEnvironment.shared.Environment).api-gaming.paviliononline.io/sdk"
     
-    /// Initializes a patron session for a given patron type, transaction type, and transaction amount.
+    /// Initializes a patron session for a given patron type and transaction type.
     ///
     /// - Parameters:
-    ///   - patronType: The type of the patron. This can be "new" or "existing".
+    ///   - patronType: `.existing` for a patron already enrolled in VIP Preferred, `.new` to enroll a new one.
     ///   - transactionType: The type of the transaction. This can be "deposit" or "withdraw".
-    ///   - transactionAmount: The amount of the transaction.
     ///
-    /// - Returns: A URL for the patron session, or `nil` if an error occurs.
-    static func getPatronSession(transactionType: String) async throws -> String {
-        
+    /// - Returns: The session id for the patron session.
+    static func getPatronSession(patronType: PatronType, transactionType: String) async throws -> String {
+
         if BuildEnvironment.shared.Environment.isEmpty {
             throw SessionCreationError.badToken("Build Environment variables not set; please update them with values for your operator provided by Pavilion.")
         }
-        
-        let patronData = OperatorServer.patronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
-        
-        let url = URL(string: "\(baseUrl)/api/patronsession/existing")!
+
+        let patronData = switch patronType {
+        case .existing: OperatorServer.patronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
+        case .new: OperatorServer.newPatronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
+        }
+
+        let url = URL(string: "\(baseUrl)/api/patronsession/\(patronType.rawValue)")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = patronData
@@ -65,7 +67,13 @@ class OperatorServer {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let (data, response) = try await URLSession.shared.data(for: request)
         if let res = response as? HTTPURLResponse, res.statusCode >= 400 {
-            throw SessionCreationError.badToken("Operator token invalid; please check Build Environment variables.")
+            // Log the status and the API's error body (validation messages; no session or patron data) so a
+            // failure can be told apart from a bad operator token.
+            print("Create \(patronType.rawValue) patron session failed: HTTP \(res.statusCode) \(String(decoding: data, as: UTF8.self))")
+            if res.statusCode == 401 || res.statusCode == 403 {
+                throw SessionCreationError.badToken("Operator token invalid; please check Build Environment variables.")
+            }
+            throw SessionCreationError.badToken("Session could not be created (HTTP \(res.statusCode)); see the console for the API's response.")
         }
         
         let patron = try JSONDecoder().decode(PatronResponse.self, from: data)
@@ -126,6 +134,46 @@ extension OperatorServer {
             )
         )
     }
+
+    /// Generates data for a new patron transaction: a patron VIP Preferred hasn't seen, who enrolls in this session.
+    ///
+    /// Every call makes a different patron: a fresh patron id and a generated test ID number, so each run
+    /// enrolls from scratch (for example, to link a bank account for the first time).
+    ///
+    /// - Warning: These are made-up test values for a test environment. A real app sends the patron's own
+    ///   details from your backend; never hardcode or log real ones.
+    static func newPatronTransactionData(withAmount amount: String, type: String, productType: String) -> Data {
+        try! JSONEncoder().encode(
+            NewUserSessionRequest(
+                patronID: UUID().uuidString.lowercased(),
+                dateOfBirth: "07/03/1964",
+                firstName: "Demo",
+                middleInitial: "B",
+                lastName: "App",
+                email: "demo@example.com",
+                mobilePhone: "8434811326",
+                streetName: "100 B St",
+                city: "Demo",
+                state: "ME",
+                zip: "12345",
+                country: "USA",
+                idType: "SS",
+                idNumber: testIdNumber(),
+                remainingDailyDeposit: 999.99,
+                walletBalance: 1000,
+                transactionID: String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24)),
+                transactionAmount: Double(amount)!,
+                transactionType: type == "deposit" ? 0 : 1,
+                returnURL: "closevip://done",
+                productType: productType
+            )
+        )
+    }
+
+    /// A made-up 9-digit test ID number: "5555" followed by 5 random digits, new on every call.
+    private static func testIdNumber() -> String {
+        "5555" + String(format: "%05d", Int.random(in: 10000...99999))
+    }
 }
 
 struct ExistingUserSessionRequest: Codable {
@@ -139,6 +187,37 @@ struct ExistingUserSessionRequest: Codable {
     var transactionType: Double
     var returnURL: String
     var productType: String
+}
+
+struct NewUserSessionRequest: Codable {
+    var patronID: String
+    var dateOfBirth: String
+    var firstName: String
+    var middleInitial: String
+    var lastName: String
+    var email: String
+    var mobilePhone: String
+    var streetName: String
+    var city: String
+    var state: String
+    var zip: String
+    var country: String
+    var idType: String
+    var idNumber: String
+    var remainingDailyDeposit: Double
+    var walletBalance: Double
+    var transactionID: String
+    var transactionAmount: Double
+    var transactionType: Double
+    var returnURL: String
+    var productType: String
+}
+
+/// Whether the session is for a patron already enrolled in VIP Preferred or a new one.
+/// The raw value is the last segment of the create-session path: `/api/patronsession/<rawValue>`.
+enum PatronType: String {
+    case existing
+    case new
 }
 
 struct PatronResponse: Codable {
