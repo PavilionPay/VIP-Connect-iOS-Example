@@ -12,10 +12,25 @@ class SessionSetupViewController: UIViewController {
     
     @IBOutlet private var activityIndicator: UIActivityIndicatorView!
     @IBOutlet private var launchButton: UIButton!
-    
+
+    /// Chooses the patron for the next session: one already enrolled, or a new one who enrolls in the session.
+    private let patronTypeControl = UISegmentedControl(items: ["Existing patron", "New patron"])
+
+    private var selectedPatronType: PatronType {
+        patronTypeControl.selectedSegmentIndex == 1 ? .new : .existing
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationController?.isNavigationBarHidden = true
+
+        patronTypeControl.selectedSegmentIndex = 0
+        patronTypeControl.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(patronTypeControl)
+        NSLayoutConstraint.activate([
+            patronTypeControl.centerXAnchor.constraint(equalTo: launchButton.centerXAnchor),
+            patronTypeControl.bottomAnchor.constraint(equalTo: launchButton.topAnchor, constant: -32),
+        ])
     }
     
     override func viewDidAppear(_ animated: Bool) {
@@ -34,7 +49,7 @@ class SessionSetupViewController: UIViewController {
                 let transactionType = "deposit" //can be "deposit" or "withdraw"
                 
                 showIndicator()
-                let sessionId = try await OperatorServer.getPatronSession(transactionType: transactionType)
+                let sessionId = try await OperatorServer.getPatronSession(patronType: selectedPatronType, transactionType: transactionType)
                 hideIndicator()
                 
                 let url = OperatorServer.createPatronSessionUrl(transactionType: transactionType, sessionId: sessionId)
@@ -78,11 +93,13 @@ class SessionSetupViewController: UIViewController {
     
     private func showIndicator() {
         launchButton.isUserInteractionEnabled = false
+        patronTypeControl.isEnabled = false
         activityIndicator.startAnimating()
     }
     
     private func hideIndicator() {
         launchButton.isUserInteractionEnabled = true
+        patronTypeControl.isEnabled = true
         activityIndicator.stopAnimating()
     }
 }
