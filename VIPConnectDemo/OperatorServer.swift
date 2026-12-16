@@ -119,8 +119,14 @@ class OperatorServer {
         }
 
         let account = try JSONDecoder().decode(AccountLookupResponse.self, from: data)
+        // The lookup returns the date of birth as MMddyyyy; patronsession/existing needs a date such as MM/dd/yyyy.
+        let dob = account.dateOfBirth.filter(\.isNumber)
+        guard dob.count == 8 else {
+            throw SessionCreationError.badToken("The account lookup returned a date of birth in an unexpected format.")
+        }
+        let dateOfBirth = "\(dob.prefix(2))/\(dob.dropFirst(2).prefix(2))/\(dob.suffix(4))"
         // patronID is your own id for the player. The sample makes a stable one from the VIP card number.
-        return ExistingPatron(patronID: "demo-\(account.vipCardNumber)", vipCardNumber: account.vipCardNumber, dateOfBirth: account.dateOfBirth)
+        return ExistingPatron(patronID: "demo-\(account.vipCardNumber)", vipCardNumber: account.vipCardNumber, dateOfBirth: dateOfBirth)
     }
 
     /// Where VIP Connect goes when the session ends. Sent as `returnURL` when the session is created; the app
