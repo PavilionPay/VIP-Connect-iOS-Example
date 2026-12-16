@@ -5,3 +5,9 @@ PRODUCT_BUNDLE_IDENTIFIER = com.yourcompany.yourapp
 DEVELOPMENT_TEAM = YOURTEAMID
 VIP_BANK_RETURN_HOST = www.yourdomain.com
 VIP_BANK_RETURN_PATH = /vip-connect/bank-return
+
+// Your operator's JWT Issuer and JWT Secret for the cert test environment, exactly as provided by Pavilion.
+// An xcconfig file treats "//" as the start of a comment: if your Secret contains "//", write each one as "/$()/".
+VIP_ENVIRONMENT = cert
+VIP_ISSUER =
+VIP_SECRET =

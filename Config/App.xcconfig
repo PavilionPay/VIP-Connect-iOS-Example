@@ -15,6 +15,12 @@ DEVELOPMENT_TEAM =
 VIP_BANK_RETURN_HOST = www.example.com
 VIP_BANK_RETURN_PATH = /vip-connect/bank-return
 
+// Your operator's settings. The app calls https://<VIP_ENVIRONMENT>.api-gaming.paviliononline.io/sdk.
+// Set VIP_ISSUER and VIP_SECRET in Config/Local.xcconfig, never in this file: Local.xcconfig is ignored by git.
+VIP_ENVIRONMENT = cert
+VIP_ISSUER =
+VIP_SECRET =
+
 // Optional, not committed: put your own values in Config/Local.xcconfig (copy Local.xcconfig.example)
 // so you never have to edit this file.
 #include? "Local.xcconfig"

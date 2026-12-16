@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		BE258DBA2C76774A00D2B609 /* SessionSetupViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = BE258DB92C76774A00D2B609 /* SessionSetupViewController.xib */; };
-		BE3A55D52C76713300A76343 /* BuildEnvironmentVariables.plist in Resources */ = {isa = PBXBuildFile; fileRef = BE3A55D42C76713300A76343 /* BuildEnvironmentVariables.plist */; };
 		D11B7B8D2B07F51A009070FB /* VIPConnectDemoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11B7B8C2B07F51A009070FB /* VIPConnectDemoApp.swift */; };
 		D11B7B912B07F51C009070FB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D11B7B902B07F51C009070FB /* Assets.xcassets */; };
 		D11B7B942B07F51C009070FB /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D11B7B932B07F51C009070FB /* Preview Assets.xcassets */; };
@@ -18,7 +17,6 @@
 
 /* Begin PBXFileReference section */
 		BE258DB92C76774A00D2B609 /* SessionSetupViewController.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = SessionSetupViewController.xib; sourceTree = "<group>"; };
-		BE3A55D42C76713300A76343 /* BuildEnvironmentVariables.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = BuildEnvironmentVariables.plist; sourceTree = "<group>"; };
 		BE8BCDB52C25D134002B3DCD /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D11B7B892B07F51A009070FB /* VIPConnectDemo.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VIPConnectDemo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D11B7B8C2B07F51A009070FB /* VIPConnectDemoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VIPConnectDemoApp.swift; sourceTree = "<group>"; };
@@ -63,7 +61,6 @@
 			children = (
 				BE8BCDB52C25D134002B3DCD /* Info.plist */,
 				CF1A00012EF0000000000002 /* VIPConnectDemo.entitlements */,
-				BE3A55D42C76713300A76343 /* BuildEnvironmentVariables.plist */,
 				D11B7B8C2B07F51A009070FB /* VIPConnectDemoApp.swift */,
 				D11B7B9C2B07FA91009070FB /* SessionSetupViewController.swift */,
 				BE258DB92C76774A00D2B609 /* SessionSetupViewController.xib */,
@@ -154,7 +151,6 @@
 			files = (
 				D11B7B942B07F51C009070FB /* Preview Assets.xcassets in Resources */,
 				D11B7B912B07F51C009070FB /* Assets.xcassets in Resources */,
-				BE3A55D52C76713300A76343 /* BuildEnvironmentVariables.plist in Resources */,
 				BE258DBA2C76774A00D2B609 /* SessionSetupViewController.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -17,15 +17,18 @@ enum SessionCreationError: LocalizedError {
     }
 }
 
-struct BuildEnvironment: Codable {
+/// Your operator's settings: `VIP_ENVIRONMENT`, `VIP_ISSUER` and `VIP_SECRET` from Config/App.xcconfig and your own
+/// Config/Local.xcconfig, passed in through Info.plist. Config/Local.xcconfig is ignored by git, so your values are never committed.
+struct BuildEnvironment {
     let Secret: String
     let Issuer: String
     let Environment: String
-    
+
     static let shared: BuildEnvironment = {
-        let path = Bundle.main.path(forResource: "BuildEnvironmentVariables", ofType: "plist")!
-        let data = FileManager.default.contents(atPath: path)!
-        return try! PropertyListDecoder().decode(BuildEnvironment.self, from: data)
+        func value(_ key: String) -> String {
+            (Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").trimmingCharacters(in: .whitespaces)
+        }
+        return BuildEnvironment(Secret: value("VIPSecret"), Issuer: value("VIPIssuer"), Environment: value("VIPEnvironment"))
     }()
 }
 
@@ -51,9 +54,12 @@ class OperatorServer {
     /// - Returns: The session id for the patron session.
     static func getPatronSession(patronType: PatronType, transactionType: String, testSSN: String = "") async throws -> String {
 
-        // Environment comes filled in as "cert"; Issuer and Secret are yours to fill in.
+        // VIP_ENVIRONMENT comes set to "cert"; VIP_ISSUER and VIP_SECRET are yours to set in Config/Local.xcconfig.
         if BuildEnvironment.shared.Issuer.isEmpty || BuildEnvironment.shared.Secret.isEmpty || BuildEnvironment.shared.Environment.isEmpty {
-            throw SessionCreationError.badToken("Build Environment variables not set; please fill in Issuer and Secret with the values for your operator provided by Pavilion.")
+            throw SessionCreationError.badToken("Build Environment variables not set; please set VIP_ISSUER and VIP_SECRET in Config/Local.xcconfig with the values for your operator provided by Pavilion.")
+        }
+        if Data(base64Encoded: BuildEnvironment.shared.Secret) == nil {
+            throw SessionCreationError.badToken("VIP_SECRET is not a valid Base64 string. If it contains \"//\", write each one as \"/$()/\" in Config/Local.xcconfig.")
         }
 
         let patronData: Data

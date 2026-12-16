@@ -9,5 +9,12 @@
 	<string>$(VIP_BANK_RETURN_HOST)</string>
 	<key>VIPBankReturnPath</key>
 	<string>$(VIP_BANK_RETURN_PATH)</string>
+	<!-- Your operator's settings, from Config/App.xcconfig and Config/Local.xcconfig; read by OperatorServer.swift -->
+	<key>VIPEnvironment</key>
+	<string>$(VIP_ENVIRONMENT)</string>
+	<key>VIPIssuer</key>
+	<string>$(VIP_ISSUER)</string>
+	<key>VIPSecret</key>
+	<string>$(VIP_SECRET)</string>
 </dict>
 </plist>
