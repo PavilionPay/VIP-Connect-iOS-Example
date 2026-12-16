@@ -17,15 +17,18 @@ enum SessionCreationError: LocalizedError {
     }
 }
 
-struct BuildEnvironment: Codable {
+/// Your operator's settings: `VIP_ENVIRONMENT`, `VIP_ISSUER` and `VIP_SECRET` from Config/App.xcconfig and your own
+/// Config/Local.xcconfig, passed in through Info.plist. Config/Local.xcconfig is ignored by git, so your values are never committed.
+struct BuildEnvironment {
     let Secret: String
     let Issuer: String
     let Environment: String
-    
+
     static let shared: BuildEnvironment = {
-        let path = Bundle.main.path(forResource: "BuildEnvironmentVariables", ofType: "plist")!
-        let data = FileManager.default.contents(atPath: path)!
-        return try! PropertyListDecoder().decode(BuildEnvironment.self, from: data)
+        func value(_ key: String) -> String {
+            (Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").trimmingCharacters(in: .whitespaces)
+        }
+        return BuildEnvironment(Secret: value("VIPSecret"), Issuer: value("VIPIssuer"), Environment: value("VIPEnvironment"))
     }()
 }
 
@@ -45,17 +48,27 @@ class OperatorServer {
     /// - Parameters:
     ///   - patronType: `.existing` for a patron already enrolled in VIP Preferred, `.new` to enroll a new one.
     ///   - transactionType: The type of the transaction. This can be "deposit" or "withdraw".
+    ///   - testSSN: For `.existing` only: a test SSN that Pavilion gave you for a patron already enrolled in the
+    ///     test environment. The patron is found with an account lookup. Empty uses the built-in test patron.
     ///
     /// - Returns: The session id for the patron session.
-    static func getPatronSession(patronType: PatronType, transactionType: String) async throws -> String {
+    static func getPatronSession(patronType: PatronType, transactionType: String, testSSN: String = "") async throws -> String {
 
-        if BuildEnvironment.shared.Environment.isEmpty {
-            throw SessionCreationError.badToken("Build Environment variables not set; please update them with values for your operator provided by Pavilion.")
+        // VIP_ENVIRONMENT comes set to "cert"; VIP_ISSUER and VIP_SECRET are yours to set in Config/Local.xcconfig.
+        if BuildEnvironment.shared.Issuer.isEmpty || BuildEnvironment.shared.Secret.isEmpty || BuildEnvironment.shared.Environment.isEmpty {
+            throw SessionCreationError.badToken("Build Environment variables not set; please set VIP_ISSUER and VIP_SECRET in Config/Local.xcconfig with the values for your operator provided by Pavilion.")
+        }
+        if Data(base64Encoded: BuildEnvironment.shared.Secret) == nil {
+            throw SessionCreationError.badToken("VIP_SECRET is not a valid Base64 string. If it contains \"//\", write each one as \"/$()/\" in Config/Local.xcconfig.")
         }
 
-        let patronData = switch patronType {
-        case .existing: OperatorServer.patronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
-        case .new: OperatorServer.newPatronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
+        let patronData: Data
+        switch patronType {
+        case .existing:
+            let patron = testSSN.isEmpty ? ExistingPatron.builtIn : try await lookUpPatron(ssn: testSSN)
+            patronData = OperatorServer.patronTransactionData(for: patron, withAmount: "10.0", type: transactionType, productType: "0")
+        case .new:
+            patronData = OperatorServer.newPatronTransactionData(withAmount: "10.0", type: transactionType, productType: "0")
         }
 
         let url = URL(string: "\(baseUrl)/api/patronsession/\(patronType.rawValue)")!
@@ -79,7 +92,47 @@ class OperatorServer {
         let patron = try JSONDecoder().decode(PatronResponse.self, from: data)
         return patron.sessionId
     }
-    
+
+    /// Finds an enrolled patron by SSN with an account lookup, and returns what `patronsession/existing` needs.
+    ///
+    /// - Warning: The SSN is sent only in this request's body. It is never logged or stored, and nor is the lookup
+    ///   response, which holds the patron's details. In a real app the lookup runs on your backend.
+    static func lookUpPatron(ssn: String) async throws -> ExistingPatron {
+        let digits = ssn.filter(\.isNumber)
+        guard digits.count == 9 else {
+            throw SessionCreationError.badToken("Enter the 9-digit test SSN, or leave it empty to use the built-in test patron.")
+        }
+
+        var request = URLRequest(url: URL(string: "\(baseUrl)/api/patronsession/accountlookup")!)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(AccountLookupRequest(idType: "SS", idNumber: digits, productType: "0"))
+        request.addValue("Bearer \(TokenGenerator.generate()!)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let res = response as? HTTPURLResponse, res.statusCode >= 400 {
+            print("Account lookup failed: HTTP \(res.statusCode)")
+            switch res.statusCode {
+            case 404: throw SessionCreationError.badToken("No enrolled patron was found for that test SSN in this environment.")
+            case 401, 403: throw SessionCreationError.badToken("Operator token invalid; please check Build Environment variables.")
+            default: throw SessionCreationError.badToken("Account lookup failed (HTTP \(res.statusCode)).")
+            }
+        }
+
+        let account = try JSONDecoder().decode(AccountLookupResponse.self, from: data)
+        // The lookup returns the date of birth as MMddyyyy; patronsession/existing needs a date such as MM/dd/yyyy.
+        let dob = account.dateOfBirth.filter(\.isNumber)
+        guard dob.count == 8 else {
+            throw SessionCreationError.badToken("The account lookup returned a date of birth in an unexpected format.")
+        }
+        let dateOfBirth = "\(dob.prefix(2))/\(dob.dropFirst(2).prefix(2))/\(dob.suffix(4))"
+        // patronID is your own id for the player. The sample makes a stable one from the VIP card number.
+        return ExistingPatron(patronID: "demo-\(account.vipCardNumber)", vipCardNumber: account.vipCardNumber, dateOfBirth: dateOfBirth)
+    }
+
+    /// Where VIP Connect goes when the session ends. Sent as `returnURL` when the session is created; the app
+    /// watches for it to close VIP Connect. Use a scheme unique to your app.
+    static let returnURL = "closevip://done"
+
     /// The Universal Link that brings the patron back from their bank's app. Built from Config/App.xcconfig
     /// (through Info.plist); see "Returning from the patron's bank app" in README.md.
     static let bankReturnURL: String = {
@@ -88,7 +141,7 @@ class OperatorServer {
         return "https://\(host)\(path)"
     }()
 
-    /// The VIP Connect url to open in the `ASWebAuthenticationSession`.
+    /// The VIP Connect url to open.
     ///
     /// The bank-return link goes in both `finicityRedirectUrl` and `plaidRedirectUrl`: VIP Connect uses the one
     /// that matches your operator's provider.
@@ -114,22 +167,23 @@ extension OperatorServer {
     /// Generates data for an existing patron transaction.
     ///
     /// - Parameters:
+    ///   - patron: The enrolled patron: the built-in test patron, or one found by `lookUpPatron(ssn:)`.
     ///   - amount: The amount of the transaction.
     ///   - type: The type of the transaction.
     ///
     /// - Returns: A `Data` object containing the encoded patron data.
-    static func patronTransactionData(withAmount amount: String, type: String, productType: String) -> Data {
+    static func patronTransactionData(for patron: ExistingPatron, withAmount amount: String, type: String, productType: String) -> Data {
         try! JSONEncoder().encode(
             ExistingUserSessionRequest(
-                patronID: "cb7c887d-6687-4aa5-a664-31cf6c810df7",
-                vipCardNumber: "7210806973",
-                dateOfBirth: "04/15/1980",
+                patronID: patron.patronID,
+                vipCardNumber: patron.vipCardNumber,
+                dateOfBirth: patron.dateOfBirth,
                 remainingDailyDeposit: 999.99,
                 walletBalance: 1000,
                 transactionID: String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24)),
                 transactionAmount: Double(amount)!,
                 transactionType: type == "deposit" ? 0 : 1,
-                returnURL: "closevip://done",
+                returnURL: returnURL,
                 productType: productType
             )
         )
@@ -164,7 +218,7 @@ extension OperatorServer {
                 transactionID: String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(24)),
                 transactionAmount: Double(amount)!,
                 transactionType: type == "deposit" ? 0 : 1,
-                returnURL: "closevip://done",
+                returnURL: returnURL,
                 productType: productType
             )
         )
@@ -174,6 +228,28 @@ extension OperatorServer {
     private static func testIdNumber() -> String {
         "5555" + String(format: "%05d", Int.random(in: 10000...99999))
     }
+}
+
+/// What `patronsession/existing` needs to identify an enrolled patron.
+struct ExistingPatron {
+    let patronID: String
+    let vipCardNumber: String
+    let dateOfBirth: String
+
+    /// The built-in test patron, used when no test SSN is entered.
+    static let builtIn = ExistingPatron(patronID: "cb7c887d-6687-4aa5-a664-31cf6c810df7", vipCardNumber: "7210806973", dateOfBirth: "04/15/1980")
+}
+
+struct AccountLookupRequest: Codable {
+    var idType: String
+    var idNumber: String
+    var productType: String
+}
+
+/// The two fields the sample uses from the account lookup response; the rest is ignored.
+struct AccountLookupResponse: Codable {
+    let vipCardNumber: String
+    let dateOfBirth: String
 }
 
 struct ExistingUserSessionRequest: Codable {
@@ -263,8 +339,6 @@ fileprivate enum TokenGenerator {
         let signatureBase64String = urlSafeBase64EncodedString(Data(signature))
         
         let token = [headerBase64String, payloadBase64String, signatureBase64String].joined(separator: ".")
-        
-        print("")
         return token
     }
     

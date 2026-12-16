@@ -158,22 +158,23 @@ operator's values before it can run.
 - A Mac with Xcode, and an iPhone or an iOS simulator running iOS 16.4 or later.
 - An Apple developer account, if you run on an iPhone.
 - From [operator setup](https://developer.vippreferred.com/Onboarding/operator-setup): your operator's **JWT Secret** and **JWT Issuer**,
-  and the name of the test environment your operator is in (such as `cert`). Please contact your Pavilion Payments representative if you need help
+  for the `cert` test environment, where operators test. Please contact your Pavilion Payments representative if you need help
   obtaining these values.
 - A test patron that exists for your operator, or the **New patron** switch (see [The test patron](#the-test-patron)).
 
 ### Steps
 
 1. Clone this repository and open `VIPConnectDemo.xcodeproj` in Xcode.
-2. Open `VIPConnectDemo/BuildEnvironmentVariables.plist` and fill in the three fields:
+2. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and fill in `VIP_SECRET` and `VIP_ISSUER`. `VIP_ENVIRONMENT`
+   is already set to `cert`. Git ignores `Config/Local.xcconfig`, so your values are never committed:
 
-   | Field | Value |
+   | Setting | Value |
    |---|---|
-   | `Secret` | Your operator's JWT Secret, exactly as provided (a Base64 string) |
-   | `Issuer` | Your operator's JWT Issuer |
-   | `Environment` | The test environment name, such as `cert`. The app calls `https://<Environment>.api-gaming.paviliononline.io/sdk` |
+   | `VIP_SECRET` | Your operator's JWT Secret, exactly as provided (a Base64 string) |
+   | `VIP_ISSUER` | Your operator's JWT Issuer |
+   | `VIP_ENVIRONMENT` | `cert` (already set). The app calls `https://<VIP_ENVIRONMENT>.api-gaming.paviliononline.io/sdk` |
 
-   Do not commit this file with your values in it.
+   An xcconfig file treats `//` as the start of a comment. If your Secret contains `//`, write each one as `/$()/`.
 3. To run on an iPhone, set your own bundle ID, team and bank-return link, as in [Configure your app](#configure-your-app). A simulator runs
    with the placeholders, but has no bank apps, so it cannot test a return from a bank's app.
 4. If you are not using the built-in test patron, replace its values in `OperatorServer.swift` (see [The test patron](#the-test-patron)).
@@ -188,24 +189,29 @@ operator's values before it can run.
 
 | What you see | Cause |
 |---|---|
-| "Build Environment variables not set" | `Environment` is empty in `BuildEnvironmentVariables.plist` |
-| "Operator token invalid" | The API rejected the operator token (HTTP 401 or 403). Check `Secret`, `Issuer` and `Environment` |
+| "Build Environment variables not set" | `VIP_SECRET`, `VIP_ISSUER` or `VIP_ENVIRONMENT` is empty. Check `Config/Local.xcconfig`, then rebuild |
+| "Operator token invalid" | The API rejected the operator token (HTTP 401 or 403). Check `VIP_SECRET`, `VIP_ISSUER` and `VIP_ENVIRONMENT` |
 | "Session could not be created" | The API rejected the request for another reason. The Xcode console shows the HTTP status and the API's response. With **Existing patron**, check that the test patron exists for your operator |
-| The app closes when you tap the launch button | `Secret` is not a valid Base64 string |
+| "No enrolled patron was found for that test SSN" | The account lookup found no patron for that SSN for your operator in this environment. Check the SSN, and that it was issued for this environment |
+| "VIP_SECRET is not a valid Base64 string" | The Secret was mistyped, or it contains `//` and was cut short there. Write each `//` as `/$()/` |
 | After approving in the bank's app, the patron stays in the bank's app | The Universal Link is not working: check the three values in `Config/App.xcconfig` match your association file, and that it is served at `/.well-known/apple-app-site-association` |
 
 ### The test patron
 
 The switch above the launch button picks the patron for the next session:
 
-- **Existing patron** (the default): one fixed patron who is already enrolled. See below.
+- **Existing patron** (the default): a patron who is already enrolled. Leave **Test SSN** empty to use the built-in test patron (below), or
+  enter a test SSN that Pavilion gave you for a patron pre-loaded in the test environment. The sample finds that patron with an
+  [account lookup](https://developer.vippreferred.com/Resources/API%20Library/account-lookup) (`IdType` `SS`) and creates the session with the
+  VIP card number and date of birth it returns. The field is masked, and the SSN is never logged or saved. In your own app, run the lookup on
+  your backend, never in the app.
 - **New patron**: a patron VIP Preferred hasn't seen, who enrolls in the session. The sample makes a different one every time, with a new
   `patronID` and a made-up test ID number (`5555` followed by five random digits), and creates the session with
   [`patronsession/new`](https://developer.vippreferred.com/Resources/API%20Library/patron-session-new). Use it to go through enrollment and link a
   bank account from scratch. The values are in `newPatronTransactionData` in `OperatorServer.swift`. They are test values for a test environment:
   your app sends the patron's own details from your backend.
 
-The existing patron's values are in `patronTransactionData` in `OperatorServer.swift`:
+The built-in test patron's values are in `ExistingPatron.builtIn` in `OperatorServer.swift`:
 
 | Field | Value |
 |---|---|
@@ -215,7 +221,7 @@ The existing patron's values are in `patronTransactionData` in `OperatorServer.s
 
 The session is created with [`patronsession/existing`](https://developer.vippreferred.com/Resources/API%20Library/patron-session-existing), so the patron must
 already exist for your operator in the environment you chose. If this patron does not exist for your operator, replace the three values with a
-patron of your own, or use **New patron**.
+patron of your own, enter a test SSN from Pavilion, or use **New patron**.
 
 The same function sets the rest of the request: a 10.00 deposit, a new `transactionID` for every session, `productType` `0` and the `returnURL`
 `closevip://done`.

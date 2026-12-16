@@ -7,3 +7,6 @@ xcuserdata/
 
 # Your own bundle id, team and domain (see Config/Local.xcconfig.example)
 Config/Local.xcconfig
+
+# Older versions of this sample kept the operator's Secret in this file; it now goes in Config/Local.xcconfig
+**/BuildEnvironmentVariables.plist
